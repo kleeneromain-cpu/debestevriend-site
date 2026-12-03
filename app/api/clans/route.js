@@ -8,49 +8,52 @@ const CLAN_TAGS = [
   '#2JPQGYP0V', // DeAndereVriend2
 ];
 
+const BASE_URLS = [
+  'https://proxy.royaleapi.dev/v1',
+  'https://cocproxy.royaleapi.dev/v1',
+  'https://clashofclans.com',
+];
+
+async function fetchClan(tag, token) {
+  const encodedTag = encodeURIComponent(tag);
+  let lastError = '';
+
+  for (const base of BASE_URLS) {
+    try {
+      const res = await fetch(`${base}/clans/${encodedTag}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        return { data: await res.json() };
+      }
+      const txt = await res.text();
+      lastError = `${base} -> Status ${res.status}: ${txt}`;
+    } catch (e) {
+      lastError = `${base} -> ${e.cause?.message || e.message}`;
+    }
+  }
+  return { error: lastError };
+}
+
 export async function GET() {
-  const token = process.env.COC_API_TOKEN;
+  const token = process.env.COC_API_TOKEN?.trim();
   if (!token) {
     return NextResponse.json({ error: 'API Token ontbreekt in Vercel instellingen' }, { status: 500 });
   }
 
-  try {
-    const firstTag = encodeURIComponent(CLAN_TAGS[0]);
-    const testRes = await fetch(`https://royaleapi.dev{firstTag}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    });
-
-    if (!testRes.ok) {
-      const errText = await testRes.text();
-      return NextResponse.json(
-        { error: `API Fout (${testRes.status}): ${errText}` },
-        { status: 500 }
-      );
-    }
-
-    const results = await Promise.all(
-      CLAN_TAGS.map(async (tag) => {
-        const encodedTag = encodeURIComponent(tag);
-        const res = await fetch(`https://royaleapi.dev{encodedTag}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-          next: { revalidate: 60 },
-        });
-        if (!res.ok) return null;
-        return res.json();
-      })
-    );
-
-    const validClans = results.filter(Boolean);
-    return NextResponse.json({ clans: validClans });
-  } catch (err) {
-    return NextResponse.json({ error: `Verbindingsfout: ${err.message}` }, { status: 500 });
+  const first = await fetchClan(CLAN_TAGS[0], token);
+  if (first.error) {
+    return NextResponse.json({ error: `Fout bij ophalen: ${first.error}` }, { status: 500 });
   }
-}
 
+  const rest = await Promise.all(
+    CLAN_TAGS.slice(1).map((tag) => fetchClan(tag, token))
+  );
+
+  const validClans = [first, ...rest].map((r) => r.data).filter(Boolean);
+  return NextResponse.json({ clans: validClans });
+}
