@@ -15,6 +15,7 @@ const BASE_URLS = [
 ];
 
 async function cocFetch(path, token) {
+  let lastErr = 'Geen reactie';
   for (const base of BASE_URLS) {
     try {
       const res = await fetch(base + path, {
@@ -25,10 +26,14 @@ async function cocFetch(path, token) {
         cache: 'no-store',
       });
       if (res.ok) return await res.json();
-      if (res.status === 404 || res.status === 403) return { _status: res.status };
-    } catch (e) {}
+      const txt = await res.text();
+      lastErr = base + ' -> ' + res.status + ': ' + txt;
+      if (res.status === 404) return { _status: 404, _err: lastErr };
+    } catch (e) {
+      lastErr = base + ' -> ' + e.message;
+    }
   }
-  return null;
+  return { _status: 500, _err: lastErr };
 }
 
 async function supabaseFetch(path, options = {}) {
@@ -58,13 +63,18 @@ async function supabaseFetch(path, options = {}) {
 export async function GET() {
   const token = process.env.COC_API_TOKEN?.trim();
   if (!token) {
-    return NextResponse.json({ error: 'API Token ontbreekt in Vercel instellingen' }, { status: 500 });
+    return NextResponse.json({ error: 'COC_API_TOKEN ontbreekt in Vercel instellingen' }, { status: 500 });
+  }
+
+  const firstCheck = await cocFetch('/clans/' + encodeURIComponent(CLAN_TAGS[0]), token);
+  if (!firstCheck || firstCheck._status) {
+    return NextResponse.json({ error: 'Clash API melding: ' + (firstCheck?._err || 'Onbekende fout') }, { status: 500 });
   }
 
   const clansData = await Promise.all(
-    CLAN_TAGS.map(async (tag) => {
+    CLAN_TAGS.map(async (tag, idx) => {
       const encoded = encodeURIComponent(tag);
-      const clan = await cocFetch('/clans/' + encoded, token);
+      const clan = idx === 0 ? firstCheck : await cocFetch('/clans/' + encoded, token);
       if (!clan || clan._status) return null;
 
       let war = await cocFetch('/clans/' + encoded + '/currentwar', token);
