@@ -15,6 +15,23 @@ export async function GET() {
   }
 
   try {
+    const firstTag = encodeURIComponent(CLAN_TAGS[0]);
+    const testRes = await fetch(`https://royaleapi.dev{firstTag}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    if (!testRes.ok) {
+      const errText = await testRes.text();
+      return NextResponse.json(
+        { error: `API Fout (${testRes.status}): ${errText}` },
+        { status: 500 }
+      );
+    }
+
     const results = await Promise.all(
       CLAN_TAGS.map(async (tag) => {
         const encodedTag = encodeURIComponent(tag);
@@ -33,6 +50,7 @@ export async function GET() {
     const validClans = results.filter(Boolean);
     return NextResponse.json({ clans: validClans });
   } catch (err) {
-    return NextResponse.json({ error: 'Fout bij ophalen clan data' }, { status: 500 });
+    return NextResponse.json({ error: `Verbindingsfout: ${err.message}` }, { status: 500 });
   }
 }
+
