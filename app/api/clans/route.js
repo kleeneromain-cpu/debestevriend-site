@@ -69,6 +69,7 @@ async function saveWarToSupabase(war, tag, clanName, warType) {
   const attacksPerMember = war.attacksPerMember || (warType === 'CWL' ? 1 : 2);
 
   const attackRows = [];
+  const defenseRows = [];
   const partRows = [];
 
   for (const m of ourSide.members) {
@@ -103,6 +104,24 @@ async function saveWarToSupabase(war, tag, clanName, warType) {
     }
   }
 
+  for (const enemy of theirSide.members || []) {
+    for (const atk of enemy.attacks || []) {
+      const ourDef = memberMap[atk.defenderTag];
+      if (ourDef) {
+        defenseRows.push({
+          id: warId + '_def_' + atk.attackerTag + '_' + atk.order,
+          clan_tag: tag,
+          defender_tag: ourDef.tag,
+          defender_name: ourDef.name,
+          defender_th: ourDef.townhallLevel,
+          attacker_th: enemy.townhallLevel,
+          stars: atk.stars,
+          destruction: atk.destructionPercentage,
+        });
+      }
+    }
+  }
+
   if (partRows.length > 0) {
     await supabaseFetch('war_participations', {
       method: 'POST',
@@ -115,6 +134,13 @@ async function saveWarToSupabase(war, tag, clanName, warType) {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify(attackRows),
+    });
+  }
+  if (defenseRows.length > 0) {
+    await supabaseFetch('war_defenses', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(defenseRows),
     });
   }
 }
@@ -182,11 +208,13 @@ export async function GET() {
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const attacks = (await supabaseFetch('war_attacks?attacked_at=gte.' + encodeURIComponent(thirtyDaysAgo) + '&select=*')) || [];
+  const defenses = (await supabaseFetch('war_defenses?defended_at=gte.' + encodeURIComponent(thirtyDaysAgo) + '&select=*')) || [];
   const participations = (await supabaseFetch('war_participations?war_end=gte.' + encodeURIComponent(thirtyDaysAgo) + '&select=*')) || [];
 
   return NextResponse.json({
     clans: clansData.filter(Boolean),
     attacks,
+    defenses,
     participations,
   });
 }
