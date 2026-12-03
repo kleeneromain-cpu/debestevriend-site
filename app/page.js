@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 const h = React.createElement;
 
 export default function Home() {
-  const [data, setData] = useState({ clans: [], attacks: [], participations: [] });
+  const [data, setData] = useState({ clans: [], attacks: [], defenses: [], participations: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mainTab, setMainTab] = useState('LIVE_WARS');
@@ -21,7 +21,12 @@ export default function Home() {
       .then((resData) => {
         if (resData.error) setError(resData.error);
         else {
-          setData({ clans: resData.clans || [], attacks: resData.attacks || [], participations: resData.participations || [] });
+          setData({
+            clans: resData.clans || [],
+            attacks: resData.attacks || [],
+            defenses: resData.defenses || [],
+            participations: resData.participations || [],
+          });
           if (resData.clans?.length > 0 && !plannerClanTag) {
             setPlannerClanTag(resData.clans[0].tag);
           }
@@ -53,6 +58,11 @@ export default function Home() {
     const threeStars = baseAttacks.filter((a) => a.stars === 3).length;
     const hitRate = baseAttacks.length > 0 ? Math.round((threeStars / baseAttacks.length) * 100) : null;
 
+    const myDefenses = data.defenses.filter((d) => d.defender_tag === member.tag && d.attacker_th <= d.defender_th);
+    const allMyDefenses = myDefenses.length > 0 ? myDefenses : data.defenses.filter((d) => d.defender_tag === member.tag);
+    const triplesConceded = allMyDefenses.filter((d) => d.stars === 3).length;
+    const defenseHoldRate = allMyDefenses.length > 0 ? Math.round(((allMyDefenses.length - triplesConceded) / allMyDefenses.length) * 100) : null;
+
     const myWars = data.participations.filter((p) => p.player_tag === member.tag);
     const used = myWars.reduce((sum, w) => sum + (w.attacks_used || 0), 0);
     const allowed = myWars.reduce((sum, w) => sum + (w.attacks_allowed || 0), 0);
@@ -64,6 +74,9 @@ export default function Home() {
       totalAttacks: baseAttacks.length,
       threeStars,
       hitRate,
+      defenseTotal: allMyDefenses.length,
+      triplesConceded,
+      defenseHoldRate,
       rating,
       attacksUsed: used,
       attacksAllowed: allowed,
@@ -137,7 +150,7 @@ export default function Home() {
     h('header', { style: { display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '16px', marginBottom: '20px' } },
       h('div', null,
         h('h1', { style: { margin: 0, fontSize: '26px', color: '#38bdf8' } }, 'DeBesteVriend War Tracker'),
-        h('p', { style: { margin: '4px 0 0', color: '#94a3b8', fontSize: '14px' } }, 'CW & CWL Planner • 30-dagen 3★% • TH19 Rankings')
+        h('p', { style: { margin: '4px 0 0', color: '#94a3b8', fontSize: '14px' } }, 'CW & CWL Planner • 30-dagen 3★% & Verdediging • TH19 Rankings')
       ),
       h('button', {
         onClick: loadData,
@@ -217,10 +230,10 @@ export default function Home() {
               h('span', { style: { color: '#cbd5e1' } }, rTheir?.name || 'Onbekend'),
               h('span', { style: { color: '#64748b', fontSize: '12px', marginLeft: '6px' } }, '(' + (rTheir?.tag || '') + ')')
             ),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
-              h('span', { style: { fontWeight: 'bold' } }, (rOur?.stars || 0) + ' - ' + (rTheir?.stars || 0)),
-              h('span', { style: { color: '#94a3b8', fontSize: '13px' } }, (rOur?.destructionPercentage?.toFixed(1) || '0.0') + '% • ' + (rTheir?.destructionPercentage?.toFixed(1) || '0.0') + '%'),
-              h('span', { style: { backgroundColor: '#0f172a', border: '1px solid #334155', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', color: '#38bdf8' } },
+h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+h('span', { style: { fontWeight: 'bold' } }, (rOur?.stars || 0) + ' - ' + (rTheir?.stars || 0)),
+h('span', { style: { color: '#94a3b8', fontSize: '13px' } }, (rOur?.destructionPercentage?.toFixed(1) || '0.0') + '% • ' + (rTheir?.destructionPercentage?.toFixed(1) || '0.0') + '%'),
+h('span', { style: { backgroundColor: '#0f172a', border: '1px solid #334155', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', color: '#38bdf8' } },
 r.state === 'inWar' ? 'BEZIG' : r.state === 'preparation' ? 'VOORBEREIDING' : 'AFGELOPEN'
 )
 )
@@ -333,6 +346,7 @@ h('th', { style: { padding: '12px' } }, 'Speler'),
 h('th', { style: { padding: '12px' } }, 'Clan'),
 h('th', { style: { padding: '12px' } }, 'TH'),
 h('th', { style: { padding: '12px' } }, '3★ Hitrate (30d)'),
+h('th', { style: { padding: '12px' } }, 'Verdediging (Standgehouden)'),
 h('th', { style: { padding: '12px' } }, 'Aanvallen (30d)')
 )
 ),
@@ -347,6 +361,9 @@ h('span', { style: { backgroundColor: p.townHallLevel >= 19 ? '#7c3aed' : '#3341
 ),
 h('td', { style: { padding: '12px', fontWeight: 'bold', color: p.hitRate === null ? '#64748b' : p.hitRate >= 60 ? '#4ade80' : '#fbbf24' } },
 p.hitRate !== null ? (p.hitRate + '% (' + p.threeStars + '/' + p.totalAttacks + ')') : 'Nog geen data'
+),
+h('td', { style: { padding: '12px', fontWeight: 'bold', color: p.defenseHoldRate === null ? '#64748b' : p.defenseHoldRate >= 50 ? '#4ade80' : '#f87171' } },
+p.defenseHoldRate !== null ? (p.defenseHoldRate + '% (' + (p.defenseTotal - p.triplesConceded) + '/' + p.defenseTotal + ' geen 3★)') : 'Nog geen data'
 ),
 h('td', { style: { padding: '12px' } },
 p.attacksAllowed > 0
