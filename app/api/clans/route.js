@@ -57,6 +57,68 @@ async function supabaseFetch(path, options = {}) {
   }
 }
 
+async function saveWarToSupabase(war, tag, clanName, warType) {
+  if (!war || war._status || (war.state !== 'inWar' && war.state !== 'warEnded')) return;
+  const ourSide = war.clan?.tag === tag ? war.clan : war.opponent;
+  const theirSide = war.clan?.tag === tag ? war.opponent : war.clan;
+  if (!ourSide || !theirSide || !ourSide.members) return;
+
+  const allMembers = [...(ourSide.members || []), ...(theirSide.members || [])];
+  const memberMap = Object.fromEntries(allMembers.map((m) => [m.tag, m]));
+  const warId = tag + '_' + (war.preparationStartTime || war.startTime);
+  const attacksPerMember = war.attacksPerMember || (warType === 'CWL' ? 1 : 2);
+
+  const attackRows = [];
+  const partRows = [];
+
+  for (const m of ourSide.members) {
+    const used = (m.attacks || []).length;
+    partRows.push({
+      id: warId + '_' + m.tag,
+      clan_tag: tag,
+      player_tag: m.tag,
+      player_name: m.name,
+      player_th: m.townhallLevel,
+      attacks_used: used,
+      attacks_allowed: attacksPerMember,
+      war_end: war.endTime
+        ? new Date(war.endTime.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*/, '$1-$2-$3T$4:$5:$6Z')).toISOString()
+        : new Date().toISOString(),
+    });
+
+    for (const atk of m.attacks || []) {
+      const def = memberMap[atk.defenderTag];
+      attackRows.push({
+        id: warId + '_' + atk.attackerTag + '_' + atk.order,
+        clan_tag: tag,
+        clan_name: clanName,
+        war_type: warType,
+        attacker_tag: atk.attackerTag,
+        attacker_name: m.name,
+        attacker_th: m.townhallLevel,
+        defender_th: def?.townhallLevel || m.townhallLevel,
+        stars: atk.stars,
+        destruction: atk.destructionPercentage,
+      });
+    }
+  }
+
+  if (partRows.length > 0) {
+    await supabaseFetch('war_participations', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(partRows),
+    });
+  }
+  if (attackRows.length > 0) {
+    await supabaseFetch('war_attacks', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(attackRows),
+    });
+  }
+}
+
 export async function GET() {
   const token = process.env.COC_API_TOKEN?.trim();
   if (!token) {
@@ -76,92 +138,45 @@ export async function GET() {
 
       let war = await cocFetch('/clans/' + encoded + '/currentwar', token);
       let warType = 'CW';
+      let cwlRounds = [];
 
       if (!war || war._status || war.state === 'notInWar') {
         const leagueGroup = await cocFetch('/clans/' + encoded + '/currentwar/leaguegroup', token);
         if (leagueGroup && !leagueGroup._status && leagueGroup.rounds) {
-          const rounds = [...leagueGroup.rounds].reverse();
-          for (const round of rounds) {
+          for (let rIdx = 0; rIdx < leagueGroup.rounds.length; rIdx++) {
+            const round = leagueGroup.rounds[rIdx];
             const validTags = (round.warTags || []).filter((wt) => wt !== '#0');
             for (const wt of validTags) {
               const cwlWar = await cocFetch('/clanwarleagues/wars/' + encodeURIComponent(wt), token);
               if (
                 cwlWar &&
                 !cwlWar._status &&
-                (cwlWar.clan?.tag === tag || cwlWar.opponent?.tag === tag) &&
-                (cwlWar.state === 'inWar' || cwlWar.state === 'preparation')
+                (cwlWar.clan?.tag === tag || cwlWar.opponent?.tag === tag)
               ) {
-                war = cwlWar;
-                warType = 'CWL';
-                break;
+                cwlRounds.push({ roundNumber: rIdx + 1, ...cwlWar });
+                await saveWarToSupabase(cwlWar, tag, clan.name, 'CWL');
+                if (cwlWar.state === 'inWar' || cwlWar.state === 'preparation') {
+                  war = cwlWar;
+                  warType = 'CWL';
+                }
               }
             }
-            if (warType === 'CWL') break;
+          }
+          if ((!war || war._status || war.state === 'notInWar') && cwlRounds.length > 0) {
+            war = cwlRounds[cwlRounds.length - 1];
+            warType = 'CWL';
           }
         }
+      } else {
+        await saveWarToSupabase(war, tag, clan.name, 'CW');
       }
 
-      if (war && !war._status && (war.state === 'inWar' || war.state === 'warEnded')) {
-        const ourSide = war.clan?.tag === tag ? war.clan : war.opponent;
-        const theirSide = war.clan?.tag === tag ? war.opponent : war.clan;
-
-        if (ourSide && theirSide && ourSide.members) {
-          const allMembers = [...(ourSide.members || []), ...(theirSide.members || [])];
-          const memberMap = Object.fromEntries(allMembers.map((m) => [m.tag, m]));
-          const warId = tag + '_' + (war.preparationStartTime || war.startTime);
-          const attacksPerMember = war.attacksPerMember || (warType === 'CWL' ? 1 : 2);
-
-          const attackRows = [];
-          const partRows = [];
-
-          for (const m of ourSide.members) {
-            const used = (m.attacks || []).length;
-            partRows.push({
-              id: warId + '_' + m.tag,
-              clan_tag: tag,
-              player_tag: m.tag,
-              player_name: m.name,
-              player_th: m.townhallLevel,
-              attacks_used: used,
-              attacks_allowed: attacksPerMember,
-              war_end: war.endTime ? new Date(war.endTime.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*/, '$1-$2-$3T$4:$5:$6Z')).toISOString() : new Date().toISOString(),
-            });
-
-            for (const atk of m.attacks || []) {
-              const def = memberMap[atk.defenderTag];
-              attackRows.push({
-                id: warId + '_' + atk.attackerTag + '_' + atk.order,
-                clan_tag: tag,
-                clan_name: clan.name,
-                war_type: warType,
-                attacker_tag: atk.attackerTag,
-                attacker_name: m.name,
-                attacker_th: m.townhallLevel,
-                defender_th: def?.townhallLevel || m.townhallLevel,
-                stars: atk.stars,
-                destruction: atk.destructionPercentage,
-              });
-            }
-          }
-
-          if (partRows.length > 0) {
-            await supabaseFetch('war_participations', {
-              method: 'POST',
-              headers: { Prefer: 'resolution=merge-duplicates' },
-              body: JSON.stringify(partRows),
-            });
-          }
-          if (attackRows.length > 0) {
-            await supabaseFetch('war_attacks', {
-              method: 'POST',
-              headers: { Prefer: 'resolution=merge-duplicates' },
-              body: JSON.stringify(attackRows),
-            });
-          }
-        }
-      }
-
-      return { ...clan, currentWar: war && !war._status ? war : null, warType };
+      return {
+        ...clan,
+        currentWar: war && !war._status ? war : null,
+        warType,
+        cwlRounds,
+      };
     })
   );
 
