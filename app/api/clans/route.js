@@ -17,9 +17,9 @@ const BASE_URLS = [
 async function cocFetch(path, token) {
   for (const base of BASE_URLS) {
     try {
-      const res = await fetch(`${base}${path}`, {
+      const res = await fetch(base + path, {
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: 'Bearer ' + token,
           Accept: 'application/json',
         },
         cache: 'no-store',
@@ -37,11 +37,11 @@ async function supabaseFetch(path, options = {}) {
   if (!url || !key) return null;
 
   try {
-    const res = await fetch(`${url}/rest/v1/${path}`, {
+    const res = await fetch(url + '/rest/v1/' + path, {
       ...options,
       headers: {
         apikey: key,
-        Authorization: `Bearer ${key}`,
+        Authorization: 'Bearer ' + key,
         'Content-Type': 'application/json',
         ...(options.headers || {}),
       },
@@ -64,20 +64,20 @@ export async function GET() {
   const clansData = await Promise.all(
     CLAN_TAGS.map(async (tag) => {
       const encoded = encodeURIComponent(tag);
-      const clan = await cocFetch(`/clans/${encoded}`, token);
+      const clan = await cocFetch('/clans/' + encoded, token);
       if (!clan || clan._status) return null;
 
-      let war = await cocFetch(`/clans/${encoded}/currentwar`, token);
+      let war = await cocFetch('/clans/' + encoded + '/currentwar', token);
       let warType = 'CW';
 
       if (!war || war._status || war.state === 'notInWar') {
-        const leagueGroup = await cocFetch(`/clans/${encoded}/currentwar/leaguegroup`, token);
+        const leagueGroup = await cocFetch('/clans/' + encoded + '/currentwar/leaguegroup', token);
         if (leagueGroup && !leagueGroup._status && leagueGroup.rounds) {
           const rounds = [...leagueGroup.rounds].reverse();
           for (const round of rounds) {
             const validTags = (round.warTags || []).filter((wt) => wt !== '#0');
             for (const wt of validTags) {
-              const cwlWar = await cocFetch(`/clanwarleagues/wars/${encodeURIComponent(wt)}`, token);
+              const cwlWar = await cocFetch('/clanwarleagues/wars/' + encodeURIComponent(wt), token);
               if (
                 cwlWar &&
                 !cwlWar._status &&
@@ -101,7 +101,7 @@ export async function GET() {
         if (ourSide && theirSide && ourSide.members) {
           const allMembers = [...(ourSide.members || []), ...(theirSide.members || [])];
           const memberMap = Object.fromEntries(allMembers.map((m) => [m.tag, m]));
-          const warId = `${tag}_${war.preparationStartTime || war.startTime}`;
+          const warId = tag + '_' + (war.preparationStartTime || war.startTime);
           const attacksPerMember = war.attacksPerMember || (warType === 'CWL' ? 1 : 2);
 
           const attackRows = [];
@@ -110,7 +110,7 @@ export async function GET() {
           for (const m of ourSide.members) {
             const used = (m.attacks || []).length;
             partRows.push({
-              id: `${warId}_${m.tag}`,
+              id: warId + '_' + m.tag,
               clan_tag: tag,
               player_tag: m.tag,
               player_name: m.name,
@@ -123,7 +123,7 @@ export async function GET() {
             for (const atk of m.attacks || []) {
               const def = memberMap[atk.defenderTag];
               attackRows.push({
-                id: `${warId}_${atk.attackerTag}_${atk.order}`,
+                id: warId + '_' + atk.attackerTag + '_' + atk.order,
                 clan_tag: tag,
                 clan_name: clan.name,
                 war_type: warType,
@@ -159,8 +159,8 @@ export async function GET() {
   );
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const attacks = (await supabaseFetch(`war_attacks?attacked_at=gte.${encodeURIComponent(thirtyDaysAgo)}&select=*`)) || [];
-  const participations = (await supabaseFetch(`war_participations?war_end=gte.${encodeURIComponent(thirtyDaysAgo)}&select=*`)) || [];
+  const attacks = (await supabaseFetch('war_attacks?attacked_at=gte.' + encodeURIComponent(thirtyDaysAgo) + '&select=*')) || [];
+  const participations = (await supabaseFetch('war_participations?war_end=gte.' + encodeURIComponent(thirtyDaysAgo) + '&select=*')) || [];
 
   return NextResponse.json({
     clans: clansData.filter(Boolean),
@@ -168,4 +168,3 @@ export async function GET() {
     participations,
   });
 }
-
