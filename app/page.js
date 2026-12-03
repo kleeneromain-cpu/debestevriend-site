@@ -113,7 +113,7 @@ export default function Home() {
         h('button', {
           onClick: () => setSelectedClan('ALL'),
           style: { padding: '7px 12px', borderRadius: '6px', border: 'none', cursor: 'pointer', backgroundColor: selectedClan === 'ALL' ? '#0284c7' : '#1e293b', color: 'white', fontWeight: 'bold' }
-        }, `Alle Clans (${allMembers.length})`),
+        }, 'Alle Clans (' + allMembers.length + ')'),
         ...data.clans.map((c) =>
           h('button', {
             key: c.tag,
@@ -127,7 +127,7 @@ export default function Home() {
           style: { padding: '7px 12px', borderRadius: '6px', backgroundColor: '#1e293b', color: 'white', border: '1px solid #334155' }
         },
           h('option', { value: 'ALL' }, 'Alle Town Halls'),
-          ...thLevels.map((th) => h('option', { key: th, value: th }, `TH ${th}`))
+          ...thLevels.map((th) => h('option', { key: th, value: th }, 'TH ' + th))
         )
       ),
 
@@ -150,15 +150,15 @@ export default function Home() {
                 h('td', { style: { padding: '12px', fontWeight: 'bold' } }, p.name),
                 h('td', { style: { padding: '12px', color: '#cbd5e1', fontSize: '14px' } }, p.clanName),
                 h('td', { style: { padding: '12px' } },
-                  h('span', { style: { backgroundColor: p.townHallLevel >= 19 ? '#7c3aed' : '#334155', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold' } }, `TH ${p.townHallLevel}`)
+                  h('span', { style: { backgroundColor: p.townHallLevel >= 19 ? '#7c3aed' : '#334155', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold' } }, 'TH ' + p.townHallLevel)
                 ),
                 h('td', { style: { padding: '12px', fontWeight: 'bold', color: p.hitRate === null ? '#64748b' : p.hitRate >= 60 ? '#4ade80' : '#fbbf24' } },
-                  p.hitRate !== null ? `${p.hitRate}% (${p.threeStars}/${p.totalAttacks})` : 'Nog geen data'
+                  p.hitRate !== null ? (p.hitRate + '% (' + p.threeStars + '/' + p.totalAttacks + ')') : 'Nog geen data'
                 ),
                 h('td', { style: { padding: '12px' } },
                   p.attacksAllowed > 0
                     ? h('span', { style: { color: p.missedAttacks > 0 ? '#f87171' : '#4ade80', fontWeight: 'bold' } },
-                        `${p.attacksUsed}/${p.attacksAllowed} ${p.missedAttacks > 0 ? `(${p.missedAttacks} gemist)` : '✓'}`
+                        p.attacksUsed + '/' + p.attacksAllowed + (p.missedAttacks > 0 ? ' (' + p.missedAttacks + ' gemist)' : ' ✓')
                       )
                     : h('span', { style: { color: '#64748b' } }, '-')
                 )
@@ -177,15 +177,15 @@ export default function Home() {
           .slice(0, 10);
 
         return h('div', { key: th, style: { backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '16px' } },
-          h('h2', { style: { margin: '0 0 12px', fontSize: '18px', color: th >= 19 ? '#c084fc' : '#38bdf8' } }, `Top 10 — Town Hall ${th}`),
+          h('h2', { style: { margin: '0 0 12px', fontSize: '18px', color: th >= 19 ? '#c084fc' : '#38bdf8' } }, 'Top 10 — Town Hall ' + th),
           topPlayers.map((p, i) =>
             h('div', { key: p.tag, style: { display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #0f172a', fontSize: '14px' } },
               h('div', null,
-                h('span', { style: { color: '#94a3b8', marginRight: '8px' } }, `${i + 1}.`),
+                h('span', { style: { color: '#94a3b8', marginRight: '8px' } }, (i + 1) + '.'),
                 h('strong', null, p.name),
-                h('span', { style: { color: '#64748b', fontSize: '12px', marginLeft: '6px' } }, `(${p.clanName})`)
+                h('span', { style: { color: '#64748b', fontSize: '12px', marginLeft: '6px' } }, '(' + p.clanName + ')')
               ),
-              h('div', { style: { fontWeight: 'bold', color: p.hitRate !== null ? '#4ade80' : '#64748b' } }, p.hitRate !== null ? `${p.hitRate}%` : '-')
+              h('div', { style: { fontWeight: 'bold', color: p.hitRate !== null ? '#4ade80' : '#64748b' } }, p.hitRate !== null ? (p.hitRate + '%') : '-')
             )
           )
         );
@@ -200,11 +200,12 @@ export default function Home() {
         const theirSide = hasWar ? (war.clan?.tag === clan.tag ? war.opponent : war.clan) : null;
 const maxAttacks = war?.attacksPerMember || (clan.warType === 'CWL' ? 1 : 2);
 const openMembers = ourSide?.members?.filter((m) => (m.attacks || []).length < maxAttacks) || [];
+const statusText = war?.state === 'inWar' ? 'BEZIG' : (war?.state === 'preparation' ? 'VOORBEREIDING' : 'AFGELOPEN');
 return h('div', { key: clan.tag, style: { backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '16px' } },
 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' } },
 h('h3', { style: { margin: 0 } }, clan.name),
 hasWar && h('span', { style: { backgroundColor: clan.warType === 'CWL' ? '#d97706' : '#0284c7', padding: '3px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold' } },
-${clan.warType} • ${war.state === 'inWar' ? 'BEZIG' : war.state === 'preparation' ? 'VOORBEREIDING' : 'AFGELOPEN'}
+clan.warType + ' • ' + statusText
 )
 ),
 !hasWar
@@ -213,22 +214,22 @@ ${clan.warType} • ${war.state === 'inWar' ? 'BEZIG' : war.state === 'preparati
 h('div', { style: { backgroundColor: '#0f172a', padding: '12px', borderRadius: '8px', marginBottom: '12px' } },
 h('div', { style: { display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: '15px' } },
 h('span', null, ourSide.name),
-h('span', { style: { color: '#fbbf24' } }, ${ourSide.stars} ★ (${ourSide.destructionPercentage?.toFixed(1)}%))
+h('span', { style: { color: '#fbbf24' } }, ourSide.stars + ' ★ (' + (ourSide.destructionPercentage?.toFixed(1) || '0') + '%)')
 ),
 h('div', { style: { display: 'flex', justifyContent: 'space-between', color: '#94a3b8', fontSize: '14px', marginTop: '4px' } },
-h('span', null, vs ${theirSide.name}),
-h('span', null, ${theirSide.stars} ★ (${theirSide.destructionPercentage?.toFixed(1)}%))
+h('span', null, 'vs ' + theirSide.name),
+h('span', null, theirSide.stars + ' ★ (' + (theirSide.destructionPercentage?.toFixed(1) || '0') + '%)')
 )
 ),
 war.state === 'inWar' && h('div', null,
-h('div', { style: { fontSize: '13px', color: '#f87171', fontWeight: 'bold', marginBottom: '6px' } }, Nog aan te vallen (${openMembers.length} spelers):),
+h('div', { style: { fontSize: '13px', color: '#f87171', fontWeight: 'bold', marginBottom: '6px' } }, 'Nog aan te vallen (' + openMembers.length + ' spelers):'),
 h('div', { style: { fontSize: '13px', color: '#cbd5e1', maxHeight: '140px', overflowY: 'auto' } },
 openMembers.length === 0
 ? 'Iedereen heeft aangevallen! 🎉'
 : openMembers.map((m) =>
 h('div', { key: m.tag, style: { display: 'flex', justifyContent: 'space-between', padding: '3px 0' } },
-h('span', null, ${m.name} (TH${m.townhallLevel})),
-h('span', null, ${(m.attacks || []).length}/${maxAttacks})
+h('span', null, m.name + ' (TH' + m.townhallLevel + ')'),
+h('span', null, (m.attacks || []).length + '/' + maxAttacks)
 )
 )
 )
