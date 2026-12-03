@@ -8,7 +8,7 @@ const CLAN_TAGS = [
   '#2JPQGYP0V', // DeAndereVriend2
 ];
 
-const API_BASE = 'https://' + 'proxy.royaleapi.dev' + '/v1';
+const API_BASE = 'https://' + 'cocproxy.royaleapi.dev' + '/v1';
 
 async function cocFetch(path, token) {
   try {
