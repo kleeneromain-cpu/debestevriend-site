@@ -8,32 +8,29 @@ const CLAN_TAGS = [
   '#2JPQGYP0V', // DeAndereVriend2
 ];
 
-const BASE_URLS = [
-  'https://royaleapi.dev',
-  'https://royaleapi.dev',
-  'https://clashofclans.com',
-];
+const API_BASE = 'https://' + 'proxy.royaleapi.dev' + '/v1';
 
 async function cocFetch(path, token) {
-  let lastErr = 'Geen reactie';
-  for (const base of BASE_URLS) {
-    try {
-      const res = await fetch(base + path, {
-        headers: {
-          Authorization: 'Bearer ' + token,
-          Accept: 'application/json',
-        },
-        cache: 'no-store',
-      });
-      if (res.ok) return await res.json();
-      const txt = await res.text();
-      lastErr = base + ' -> ' + res.status + ': ' + txt;
-      if (res.status === 404) return { _status: 404, _err: lastErr };
-    } catch (e) {
-      lastErr = base + ' -> ' + e.message;
+  try {
+    const res = await fetch(API_BASE + path, {
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      return { _status: res.status, _err: 'Status ' + res.status + ': ' + text.slice(0, 150) };
     }
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      return { _status: 500, _err: 'Geen geldige data: ' + text.slice(0, 100) };
+    }
+  } catch (e) {
+    return { _status: 500, _err: e.message };
   }
-  return { _status: 500, _err: lastErr };
 }
 
 async function supabaseFetch(path, options = {}) {
